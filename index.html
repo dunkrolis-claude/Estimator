@@ -219,6 +219,8 @@
   .table-wrap .thead-bar h3{font-size:13px; font-weight:700; color:#101828;}
   .table-wrap .thead-bar .cnt{font-size:10.5px; color:var(--ink-faint); font-weight:500;}
   .table-scroll{overflow-x:auto;}
+  .sticky-action{position:sticky; right:0; background:#fff; box-shadow:-4px 0 6px -4px rgba(0,0,0,0.15); white-space:nowrap;}
+  thead .sticky-action{background:var(--surface-2); z-index:2;}
   table{width:100%; border-collapse:collapse;}
   thead th{text-align:left; font-size:10px; letter-spacing:0.05em; text-transform:uppercase; color:var(--ink-faint); font-weight:700; padding:9px 18px; background:var(--surface-2); border-bottom:1px solid #eef1f5; white-space:nowrap;}
   tbody td{padding:10px 18px; font-size:12.3px; color:#2a3345; border-bottom:1px solid #f2f4f7; white-space:nowrap;}
@@ -1026,7 +1028,7 @@
           </div>
         </div>
         <div class="table-scroll"><table>
-          <thead><tr><th>Engine</th><th>Material</th><th>Profile</th><th>Sisi</th><th>Warna</th><th>Qty Range</th><th>Lokasi</th><th>Harga Kertas</th><th>Ongkos Klik</th><th>HPP</th><th>Harga Market</th><th>Margin %</th><th>Berlaku</th><th>Aksi</th></tr></thead>
+          <thead><tr><th>Engine</th><th>Material</th><th>Profile</th><th>Sisi</th><th>Warna</th><th>Qty Range</th><th>Lokasi</th><th>Harga Kertas</th><th>Ongkos Klik</th><th>HPP</th><th>Harga Market</th><th>Margin %</th><th>Berlaku</th><th class="sticky-action">Aksi</th></tr></thead>
           <tbody id="pricingTableBody"></tbody>
         </table></div>
         <div id="pricingEmpty"></div>
@@ -3091,9 +3093,6 @@ function calcA3Plus(silent){
     ${finTextA3 ? `<div class="result-row"><span class="k">Finishing</span><span class="v small">${finTextA3}</span></div>` : ''}
     <div class="result-row"><span class="k">Quantity</span><span class="v">${fmtNum(productQty)} ${mode === 'layout' ? 'pcs' : 'lembar'}</span></div>
     <div class="result-row"><span class="k">Harga Satuan</span><span class="v">${(!missingPrice && productQty > 0) ? rupiah(finalPrice / productQty)+'/'+(mode === 'layout' ? 'pcs' : 'lembar') : '—'}</span></div>
-    <div class="result-block-label">Harga</div>
-    <div class="result-cost-row"><span>Subtotal Item</span><span class="v">${priceRow ? rupiah(baseKnown) : '—'}</span></div>
-    <div class="result-cost-row"><span>Diskon</span><span class="v">− ${rupiah(disc.amount)}</span></div>
     <div class="result-total"><span class="k">Total</span><span class="v">${missingPrice ? 'Menunggu konfirmasi harga' : rupiah(finalPrice)}</span></div>
     ${leadTime ? `<div class="result-row"><span class="k">Estimasi Waktu</span><span class="v small">${leadTime}</span></div>` : ''}
     <div style="font-size:11px; font-style:italic; color:var(--ink-faint); margin-top:8px;">Estimasi pengerjaan berlaku setelah desain disetujui.</div>
@@ -3512,9 +3511,6 @@ function calcLargeFormat(silent){
     ${finTextLf ? `<div class="result-row"><span class="k">Finishing</span><span class="v small">${finTextLf}</span></div>` : ''}
     <div class="result-row"><span class="k">Quantity</span><span class="v">${fmtNum(qty)} ${isUnitPricing ? 'unit' : 'pcs'}</span></div>
     <div class="result-row"><span class="k">Harga Satuan</span><span class="v">${(!missingPrice && qty > 0) ? rupiah(finalPrice / qty)+(isUnitPricing?'/unit':'/pcs') : '—'}</span></div>
-    <div class="result-block-label">Harga</div>
-    <div class="result-cost-row"><span>Subtotal Item</span><span class="v">${matSellUnit != null ? rupiah(subtotal) : '—'}</span></div>
-    <div class="result-cost-row"><span>Diskon</span><span class="v">− ${rupiah(disc.amount)}</span></div>
     <div class="result-total"><span class="k">Total</span><span class="v">${missingPrice ? 'Menunggu konfirmasi harga' : rupiah(finalPrice)}</span></div>
     ${leadTime ? `<div class="result-row"><span class="k">Estimasi Waktu</span><span class="v small">${leadTime}</span></div>` : ''}
     <div style="font-size:11px; font-style:italic; color:var(--ink-faint); margin-top:8px;">Estimasi pengerjaan berlaku setelah desain disetujui.</div>
@@ -5705,7 +5701,7 @@ function renderPricingTable(){
     <td>${p.qtyMin != null ? p.qtyMin+'–'+p.qtyMax : '—'}</td><td>${p.location ? locLabel(p.location) : '—'}</td>
     <td>${paperCostCell}</td><td>${clickCell}</td><td>${hppCell}</td>
     <td>${rupiah(p.unitPrice)}</td><td>${marginCell}</td><td>${p.effectiveDate}</td>
-    <td><a href="#" onclick="openEditPricing('${p.id}');return false;" class="manage-only" style="font-size:11px; color:var(--blue-accent); margin-right:10px;">Edit</a><a href="#" onclick="deletePricing('${p.id}');return false;" class="manage-only" style="font-size:11px; color:var(--danger);">Hapus</a></td></tr>`;
+    <td class="sticky-action"><a href="#" onclick="openEditPricing('${p.id}');return false;" class="manage-only" style="font-size:11px; color:var(--blue-accent); margin-right:10px;">Edit</a><a href="#" onclick="deletePricing('${p.id}');return false;" class="manage-only" style="font-size:11px; color:var(--danger);">Hapus</a></td></tr>`;
   }).join('');
   document.getElementById('pricingEmpty').innerHTML = PRICING.length ? '' : `<div class="empty-state"><div class="ic">💰</div><h3>Belum ada aturan harga</h3><p>Harga jual A3+/LF mengikuti tabel ini — tanpa data di sini, sistem menampilkan "Harga belum tersedia", bukan angka dummy.</p></div>`;
 }
