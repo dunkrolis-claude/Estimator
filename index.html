@@ -991,7 +991,7 @@
           </select>
         </div>
         <div class="field" style="max-width:170px;">
-          <label>Filter Kategori LF</label>
+          <label id="pricing_filter_category_label">Filter Kategori LF</label>
           <select id="pricing_filter_category" onchange="renderPricingTable()">
             <option value="">Semua Kategori</option>
             <option value="indoor">Indoor</option>
@@ -1332,7 +1332,7 @@
           </div>
         </div>
         <div class="table-scroll"><table>
-          <thead><tr><th>Komponen</th><th>Tipe</th><th>Engine (Policy)</th><th>Active Price</th><th>Manual Price</th><th>Status</th><th>Aksi</th></tr></thead>
+          <thead><tr><th>Komponen</th><th>Tipe</th><th>Engine (Policy)</th><th>Active Price</th><th>Manual Price</th><th>Status</th><th class="sticky-action">Aksi</th></tr></thead>
           <tbody id="priceListTableBody"></tbody>
         </table></div>
         <div id="priceListEmpty"></div>
@@ -5268,6 +5268,7 @@ function renderCostEngineData(){
     <td><span class="cat-pill ${e.status==='active'?'ok':'bad'}">${e.status}</span></td>
     <td>${e.source === 'system' ? '<span style="font-size:11px; color:var(--ink-faint);">Engine bawaan</span> · ' : ''}<a href="#" onclick="editEngineMaster('${e.engine_id}');return false;" class="manage-only">Edit</a> · <a href="#" onclick="toggleEngineStatus('${e.engine_id}');return false;" class="manage-only">${e.status==='active'?'Nonaktifkan':'Aktifkan'}</a>${e.source !== 'system' ? ` · <a href="#" onclick="deleteEngineMaster('${e.engine_id}');return false;" class="manage-only" style="color:var(--danger);">Hapus</a>` : ''}</td></tr>
   `).join('');
+  applyManagePermission(); // fix: engine_search oninput panggil fungsi ini langsung, tanpa ini tombol hilang
 }
 let EDIT_ENGINE_ID = null;
 function editEngineMaster(engineId){
@@ -5395,6 +5396,7 @@ function renderCostEngineV4Data(){
     <td style="white-space:normal;">${p.rounding ? rupiah(p.rounding) : 'Tidak dibulatkan'}</td>
     <td style="white-space:nowrap;"><a href="#" onclick="editPricingPolicy('${p.id}');return false;" class="manage-only">Edit</a> · <a href="#" onclick="deletePricingPolicy('${p.id}');return false;" class="manage-only" style="color:var(--danger);">Hapus</a></td></tr>
   `).join('');
+  applyManagePermission(); // fix: calcrule_search/pricingpolicy_search oninput panggil fungsi ini langsung
 }
 let EDIT_CALCRULE_ID = null;
 function editCalcRule(id){
@@ -5629,10 +5631,14 @@ function renderMaterialList(){
     }).join('');
   }
   document.getElementById('materialEmpty').innerHTML = MATERIALS.length ? '' : `<div class="empty-state"><div class="ic">🧾</div><h3>Belum ada material</h3><p>Tambahkan manual di atas atau import lewat tombol Import Excel di halaman ini.</p></div>`;
+  // CGES v6.1 fix: Filter Engine/Status pakai onchange="renderMaterialList()" LANGSUNG (bukan
+  // lewat debouncedRenderMaterialList), sama seperti bug di renderPricingTable — tombol
+  // Edit/Hapus baru dibuat ulang tanpa cek izin. Dipindah ke sini biar selalu ter-cover.
+  applyManagePermission();
 }
 // Debounce pencarian Material (memakai debounce() yang sudah ada di kodebase) — sebelumnya
 // tiap ketukan keyboard langsung render ulang + re-apply permission tanpa jeda.
-const debouncedRenderMaterialList = debounce(() => { renderMaterialList(); applyManagePermission(); }, 200);
+const debouncedRenderMaterialList = debounce(() => { renderMaterialList(); }, 200);
 function toggleMaterialStatus(id){
   if(!requireManagePermission()) return;
   const m = MATERIALS.find(x => x.id === id);
@@ -5651,7 +5657,30 @@ function deleteMaterial(id){
 function renderPricingTable(){
   const q = (document.getElementById('pricing_search').value || '').trim().toLowerCase();
   const fEngine = document.getElementById('pricing_filter_engine').value;
-  const fCat = document.getElementById('pricing_filter_category').value;
+  // CGES v6.1: Filter Kategori sekarang IKUT Filter Engine — dulu hardcode kategori LF terus
+  // (indoor/outdoor/sticker/display) walau Engine diganti ke Digital A3+, jadi tidak nyambung
+  // sama sekali dengan kategori A3+ yang sebenarnya (Art Carton, HVS, dst).
+  const catSel = document.getElementById('pricing_filter_category');
+  const prevCat = catSel.value;
+  let catOptions, catLabel;
+  if(fEngine === 'a3plus'){
+    catOptions = MATERIAL_CATEGORIES_A3;
+    catLabel = 'Filter Kategori A3+';
+  } else if(fEngine === 'large_format'){
+    catOptions = ['indoor','outdoor','sticker','display'];
+    catLabel = 'Filter Kategori LF';
+  } else {
+    // Semua Engine dipilih — gabung kedua daftar kategori, ditandai biar tidak bingung.
+    catOptions = [...MATERIAL_CATEGORIES_A3.map(c => 'A3+: '+c), ...['indoor','outdoor','sticker','display'].map(c => 'LF: '+c)];
+    catLabel = 'Filter Kategori';
+  }
+  document.getElementById('pricing_filter_category_label').textContent = catLabel;
+  catSel.innerHTML = '<option value="">Semua Kategori</option>' + catOptions.map(c => {
+    const rawVal = c.includes(': ') ? c.split(': ')[1] : c;
+    return `<option value="${rawVal}">${c}</option>`;
+  }).join('');
+  if(catOptions.some(c => (c.includes(': ') ? c.split(': ')[1] : c) === prevCat)) catSel.value = prevCat;
+  const fCat = catSel.value;
   const fMaterial = document.getElementById('pricing_filter_material').value;
   const fProfile = document.getElementById('pricing_filter_profile').value;
   // Isi ulang dropdown Material sesuai Filter Engine yang aktif — supaya user bisa langsung
@@ -5704,8 +5733,14 @@ function renderPricingTable(){
     <td class="sticky-action"><a href="#" onclick="openEditPricing('${p.id}');return false;" class="manage-only" style="font-size:11px; color:var(--blue-accent); margin-right:10px;">Edit</a><a href="#" onclick="deletePricing('${p.id}');return false;" class="manage-only" style="font-size:11px; color:var(--danger);">Hapus</a></td></tr>`;
   }).join('');
   document.getElementById('pricingEmpty').innerHTML = PRICING.length ? '' : `<div class="empty-state"><div class="ic">💰</div><h3>Belum ada aturan harga</h3><p>Harga jual A3+/LF mengikuti tabel ini — tanpa data di sini, sistem menampilkan "Harga belum tersedia", bukan angka dummy.</p></div>`;
+  // CGES v6.1 fix: sebelumnya cuma debouncedRenderPricingTable() (dipakai search box) yang
+  // memanggil applyManagePermission() lagi setelah render. Filter Engine/Kategori/Material/
+  // Profile pakai onchange="renderPricingTable()" LANGSUNG — tombol Edit/Hapus baru dibuat
+  // ulang tanpa cek izin, jadi tersembunyi default CSS walau usernya Admin. Dipindah ke sini
+  // (dalam fungsi sendiri) supaya SELALU dipanggil ulang, siapa pun/bagaimanapun cara render-nya dipicu.
+  applyManagePermission();
 }
-const debouncedRenderPricingTable = debounce(() => { renderPricingTable(); applyManagePermission(); }, 200);
+const debouncedRenderPricingTable = debounce(() => { renderPricingTable(); }, 200);
 function openPricingModal(){
   renderPricingFormFields();
   document.getElementById('pf_price').value = '';
@@ -6157,7 +6192,7 @@ function renderPriceListTable(){
     <td>${p.activeMode === 'suggested' ? 'Suggested' : p.activeMode === 'manual' ? 'Manual' : 'Market'}</td>
     <td>${p.activeMode === 'manual' ? rupiah(p.manualPrice) : '—'}</td>
     <td>${p.status === 'active' ? 'Aktif' : 'Nonaktif'}</td>
-    <td><button class="btn xs ghost" onclick="openPriceListModal('${p.id}')">Edit</button> <button class="btn xs ghost" onclick="deletePriceListEntry('${p.id}')">Hapus</button></td>
+    <td class="sticky-action"><button class="btn xs ghost" onclick="openPriceListModal('${p.id}')">Edit</button> <button class="btn xs ghost" onclick="deletePriceListEntry('${p.id}')">Hapus</button></td>
   </tr>`).join('');
   empty.innerHTML = PRICE_LIST_MASTER.length ? '' : '<p class="empty-note">Belum ada Price List — semua komponen otomatis pakai Market Price (default).</p>';
 }
